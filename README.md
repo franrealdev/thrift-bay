@@ -1,82 +1,110 @@
-# Module3 Project Gamma
+# ThriftBay
 
-## Welcome to ThriftBay - Your Ultimate Destination for Affordable Fashion!
+A marketplace web app for buying and selling second-hand clothes, built by a team of four with React, FastAPI, PostgreSQL and Stripe. I acted as the team's project manager and worked as a full-stack developer.
 
-thriftBay is your go-to online marketplace for affordable, stylish, and sustainable fashion. Our web application is designed to provide a seamless and enjoyable shopping experience, much like eBay, but with a distinct focus on budget-friendly clothing. Whether you're on the hunt for affordable pants, shoes, shirts, hats, or any other wearable fashion items, ThriftBay has got you covered.
+**Status:** a finished Hack Reactor team project, built from September to November 2023. The original site is no longer online. You can [run it on your computer](#run-it-on-your-computer) with Docker.
 
-## What makes thriftBay Unique
+## The problem
 
-thriftBay stands out from the crowd by prioritizing affordability without compromising quality or style. We understand the importance of staying on budget while looking your best. Our platform is your gateway to a vast and diverse selection of gently-used, vintage, and brand-new clothing items that won't break the bank. Whether you're a fashion enthusiast or simply looking for everyday wear, ThriftBay's unique offerings ensure you'll find something that suits your style.
+Big marketplaces sell everything, so affordable used clothes are easy to miss. ThriftBay sells only clothes, with the details that matter for them: photo, size, color, category and price.
 
-## Project URLS
+## What it does
 
-#### Frontend Deployment URL:
+- **Browse and search:** see every listing, or search by item, category or seller.
+- **Sell:** list an item with a photo, size, color, category and price.
+- **Buy:** enter a shipping address, then go to Stripe's checkout page. It uses Stripe's test mode, so no real money moves.
+- **Accounts:** sign up and log in, see your own listings and which have sold, and write reviews.
 
-https://thriftbay.gitlab.io/thrift-bay/
+## My role
 
-#### Gitlab project URL:
+**Project manager.** I turned the project requirements into work the team could pick up:
 
-https://gitlab.com/thriftbay/thrift-bay
+- Wrote the GitLab issues, with acceptance criteria and a definition of done.
+- Split big features into epics and smaller issues, then labeled them and set priorities with the team.
+- Brought the issues to sprint planning and kept the backlog organized as the work changed.
 
-#### Cirrus URL:
+My [project journal](journals/francisco_real.md) from September 24 to 29, 2023 shows how I set this up.
 
-https://jun-3-pt-thriftbayapi.mod3projects.com/
+**Full-stack developer.** About a third of the team's commits are mine (41 of 131, not counting merges). My main parts:
 
-## How to Initiate thriftBay on your Local computer.
+- **Login and accounts:** the [users API](api/routers/users.py) and [JWT authentication](api/authenticator.py)
+- **Front-end foundation:** the React setup, [navigation bar](ghi/src/components/Navbar.js) and [login state](ghi/src/store/authApi.js) in Redux
+- **Selling and search:** photo upload on the [new listing form](ghi/src/components/form/createProductForm.js), and the [search bar](ghi/src/components/bar/index.jsx)
+- **Payments:** the [Stripe checkout session](api/routers/stripe.py)
+- **Local setup:** added PostgreSQL and the environment settings to the template's [Docker Compose](docker-compose.yaml) file
 
-1. In your terminal and specific folder type this command:
+## How it works
 
+```mermaid
+flowchart LR
+    B[Browser] --> R[React app<br/>Redux Toolkit, Tailwind]
+    R -->|JSON, JWT login| A[FastAPI]
+    A -->|SQL| P[(PostgreSQL)]
+    A -->|create checkout session| S[Stripe]
+    R -->|redirect to pay| S
 ```
-git clone https://gitlab.com/thriftbay/thrift-bay.git
-```
 
-2. Go into the project folder:
+| Part | Where |
+|---|---|
+| Tables | [`api/migrations`](api/migrations/001_create_tables.py): users, categories, products, checkout, reviews |
+| Database queries | [`api/queries`](api/queries) |
+| API endpoints | [`api/routers`](api/routers) |
+| Pages and components | [`ghi/src`](ghi/src) |
 
-```
-cd thrift-bay
-```
+## Key decisions
 
-3.  Ensure that Docker is running and in your terminal type these docker commands:
+- **Stripe's own checkout page.** Card details are typed on Stripe's site and never reach our server. The tradeoff is that the buyer leaves our site to pay.
+- **Plain SQL instead of an ORM.** Each table has one [query file](api/queries), so it's easy to see what runs. The tradeoff is more code to write by hand.
+- **RTK Query for most API calls.** The [store files](ghi/src/store) handle loading and caching, so pages don't repeat that code. A few calls still go to the API directly: the search bar, the sold update, deleting a listing and the Stripe checkout form.
+- **Search waits half a second.** It runs when you [stop typing](ghi/src/components/bar/debounceHook.jsx), not on every key, which means fewer requests.
 
-```
-docker compose build
-```
-- This command will create the docker containers and images.
+## Tests and CI
 
-```
-docker compose up
-```
-- And this command will run all the Docker containers defined in the yaml.
+- [API tests](api/tests) with pytest cover creating a category, creating a product, and listing categories and users. They use stand-ins for the database queries.
+- [GitLab CI](.gitlab-ci.yml) ran the linter and the tests, then built the API image and published the front end.
 
-4. Once the containers are up open up the browser and go to http://localhost:8000/docs to access and view all of the endpoints we've created
+## Run it on your computer
 
-5. To access the front end you would open the browser and go to http://localhost:3000/ instead to view the pages we've created.
+You need [Docker](https://docs.docker.com/get-docker/).
 
-## Diagrams
+1. Get the code:
 
+   ```bash
+   git clone https://github.com/franrealdev/thrift-bay.git
+   cd thrift-bay
+   ```
 
+2. Copy the example settings. They work as they are on your own computer:
 
+   ```bash
+   cp .env.example .env
+   ```
 
+3. Start everything:
 
+   ```bash
+   docker compose up --build
+   ```
 
+4. Open the app at http://localhost:3000 and the API docs at http://localhost:8000/docs. The first start takes a few minutes.
 
+The project is from 2023 and not every package version is pinned, so a new build may need older versions of some packages or of Node.
 
+Paying needs your own Stripe test key and a price from the same Stripe account, set in [`api/routers/stripe.py`](api/routers/stripe.py). Without them, Checkout ends on an error after the item is already marked sold.
 
-## thriftBay Overview
+## What I'd do next
 
-All of our work will be find in the thrift-bay folder. Inside of this folder you will then find:
+1. **Charge the item's real price.** Checkout uses one fixed test price for every item.
+2. **Mark items sold only after payment.** Today an item is marked sold just before the buyer reaches Stripe, so a canceled payment still shows as sold. A Stripe webhook would fix that.
+3. **Check who owns what, and show less.** Any logged-in user can edit or delete any listing and read every order's shipping address. Deleting an account and listing users with their emails need no login. The API should take the user from the login token and return only what each page needs.
+4. **Store photos as files.** Each photo is saved inside its database row now, so loading the listings loads every full image too.
+5. **Put a demo back online.**
 
-- migrations
-  - This folder holds our tables where we defined the properties needed for our models and this would be in file called `001_create_tables.py`
-- queries
-  - This is where we wrote and defined all of our pydantic models to be used and interact with in our endpoints.
-- routers
-  - This is where we connect the endpoints so that they're usable in the backend to fetch, post, update, delete data in our backend.
-- tests
-  - This is where all our unit tests are resting and waiting to go to war whenever they're sent to test backend endpoints to make sure everything is working.
-- `authenticator.py`
-  - This file has all the code that we need to help our auth to create accounts, login, and logout.
-- `main.py`
-  - Basically the settings.py and connects all of our existing endpoints into fastAPI.
-- `requirements.txt`
-  - This is where we write every external functions that we'll need for the porject that docker installs for us by specifying and running the txt file.
+## Team
+
+- **Francisco Real:** project management, login API, front-end setup, navigation bar, photo upload, search, Stripe
+- **Joshua Ola:** database tables, categories and reviews APIs, product detail and checkout pages, CI and deployment
+- **Peter Kim:** profile, login and reviews pages, products and checkout APIs, users test
+- **Wyatt Sanchez:** first listing form and navigation bar, list-checkouts endpoint, list-categories test
+
+Built at [Hack Reactor](https://www.hackreactor.com/), starting from its project template.
